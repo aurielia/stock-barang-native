@@ -105,6 +105,16 @@ require 'cek.php';
                                 <div class="sb-nav-link-icon"><i class="fas fa-file-alt"></i></div>
                                 Laporan Stok
                             </a>
+                            <a class="nav-link" href="notifikasi.php">
+                                <div class="sb-nav-link-icon"><i class="fas fa-bell"></i></div>
+                                Notifikasi
+                                <?php
+                                $count_unread = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as total FROM notifikasi WHERE status = 'belum_dibaca'"))['total'];
+                                if($count_unread > 0) {
+                                    echo '<span class="badge bg-danger ms-2">' . $count_unread . '</span>';
+                                }
+                                ?>
+                            </a>
                             <a class="nav-link" href="Logout.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-sign-out-alt"></i></div>
                                 Logout

@@ -3,6 +3,76 @@ session_start();
 // Membuat koneksi ke database
 $conn = mysqli_connect("localhost", "root", "", "stokbarang");
 
+// ========== FUNGSI NOTIFIKASI ==========
+
+// Cek dan buat tabel notifikasi jika belum ada
+$cek_tabel_notif = mysqli_query($conn, "SHOW TABLES LIKE 'notifikasi'");
+if(mysqli_num_rows($cek_tabel_notif) == 0) {
+    mysqli_query($conn, "CREATE TABLE `notifikasi` (
+        `idnotifikasi` int NOT NULL AUTO_INCREMENT,
+        `judul` varchar(100) NOT NULL,
+        `pesan` text NOT NULL,
+        `jenis` varchar(30) NOT NULL,
+        `status` varchar(20) DEFAULT 'belum_dibaca',
+        `tanggal` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`idnotifikasi`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// Fungsi untuk menambah notifikasi
+function tambahNotifikasi($conn, $judul, $pesan, $jenis) {
+    $judul = mysqli_real_escape_string($conn, $judul);
+    $pesan = mysqli_real_escape_string($conn, $pesan);
+    $jenis = mysqli_real_escape_string($conn, $jenis);
+    
+    $query = "INSERT INTO notifikasi (judul, pesan, jenis) VALUES ('$judul', '$pesan', '$jenis')";
+    return mysqli_query($conn, $query);
+}
+
+// Fungsi cek stok dan buat notifikasi otomatis
+function cekStokDanNotifikasi($conn) {
+    // Cek stok habis (0)
+    $stok_habis = mysqli_query($conn, "SELECT * FROM stock WHERE stock = 0");
+    while($barang = mysqli_fetch_assoc($stok_habis)) {
+        // Cek apakah sudah ada notifikasi untuk barang ini dalam 1 jam terakhir
+        $cek_notif = mysqli_query($conn, "SELECT * FROM notifikasi WHERE jenis = 'stok_habis' AND pesan LIKE '%{$barang['namabarang']}%' AND tanggal > DATE_SUB(NOW(), INTERVAL 1 HOUR)");
+        if(mysqli_num_rows($cek_notif) == 0) {
+            tambahNotifikasi($conn, "⚠️ STOK HABIS!", "Stok barang '{$barang['namabarang']}' sudah habis (0). Segera lakukan pengadaan!", "stok_habis");
+        }
+    }
+    
+    // Cek stok kritis (1-2)
+    $stok_kritis = mysqli_query($conn, "SELECT * FROM stock WHERE stock BETWEEN 1 AND 2");
+    while($barang = mysqli_fetch_assoc($stok_kritis)) {
+        $cek_notif = mysqli_query($conn, "SELECT * FROM notifikasi WHERE jenis = 'stok_kritis' AND pesan LIKE '%{$barang['namabarang']}%' AND tanggal > DATE_SUB(NOW(), INTERVAL 1 HOUR)");
+        if(mysqli_num_rows($cek_notif) == 0) {
+            tambahNotifikasi($conn, "⚠️ STOK KRITIS!", "Stok barang '{$barang['namabarang']}' tersisa {$barang['stock']} unit. Segera lakukan pengadaan!", "stok_kritis");
+        }
+    }
+    
+    // Cek stok menipis (3-5)
+    $stok_menipis = mysqli_query($conn, "SELECT * FROM stock WHERE stock BETWEEN 3 AND 5");
+    while($barang = mysqli_fetch_assoc($stok_menipis)) {
+        $cek_notif = mysqli_query($conn, "SELECT * FROM notifikasi WHERE jenis = 'stok_menipis' AND pesan LIKE '%{$barang['namabarang']}%' AND tanggal > DATE_SUB(NOW(), INTERVAL 4 HOUR)");
+        if(mysqli_num_rows($cek_notif) == 0) {
+            tambahNotifikasi($conn, "⚠️ STOK MENIPIS", "Stok barang '{$barang['namabarang']}' tersisa {$barang['stock']} unit. Segera lakukan pengadaan!", "stok_menipis");
+        }
+    }
+}
+
+// Jalankan pengecekan stok setiap halaman dimuat
+cekStokDanNotifikasi($conn);
+
+// ========== MODIFIKASI QUERY BARANG MASUK (tambah notifikasi) ==========
+// Cari bagian "if(isset($_POST['barangmasuk']))" dan tambahkan notifikasi
+// Di dalam if($addtomasuk && $updatestockmasuk), sebelum redirect, tambahkan:
+// tambahNotifikasi($conn, "Barang Masuk", "$qty unit '{$ambildatanya['namabarang']}' telah ditambahkan ke stok. Stok sekarang: " . ($stocksekarang + $qty), "barang_masuk");
+
+// ========== MODIFIKASI QUERY BARANG KELUAR (tambah notifikasi) ==========
+// Cari bagian "if(isset($_POST['barangkeluar']))"
+// Di dalam if($addtokeluar && $updatestockkeluar), sebelum redirect, tambahkan:
+// tambahNotifikasi($conn, "Barang Keluar", "$qty unit '{$ambildatanya['namabarang']}' telah dikeluarkan. Sisa stok: $kurangistock", "barang_keluar");
+
 // menambah barang baru 
 if(isset($_POST['addnewbarang'])){
     $namabarang = mysqli_real_escape_string($conn, $_POST['namabarang']);
@@ -93,19 +163,18 @@ if(isset($_POST['hapusbarang'])){
 // }
 
 // BARANG MASUK TAMBAH (dengan QTY)
+// BARANG MASUK TAMBAH (dengan QTY)
 if(isset($_POST['barangmasuk'])){
     $barangnya = $_POST['barangnya'];
     $keterangan = $_POST['keterangan'];
     $qty = $_POST['qty'];
     
-    // Validasi
     if(empty($barangnya) || empty($qty) || $qty <= 0){
         $_SESSION['pesan'] = "Data tidak valid!";
         header('location:masuk.php');
         exit;
     }
     
-    // Cek barang ada
     $cekstocksekarang = mysqli_query($conn, "SELECT * FROM stock WHERE id='$barangnya'");
     if(mysqli_num_rows($cekstocksekarang) == 0){
         $_SESSION['pesan'] = "Barang tidak ditemukan!";
@@ -117,13 +186,13 @@ if(isset($_POST['barangmasuk'])){
     $stocksekarang = $ambildatanya['stock'];
     $tambahkanstocksekarangdenganquantity = $stocksekarang + $qty;
     
-    // Insert ke tabel masuk
     $addtomasuk = mysqli_query($conn, "INSERT INTO masuk (idbarang, keterangan, qty) VALUES('$barangnya','$keterangan','$qty')");
-    
-    // Update stok di tabel stock
     $updatestockmasuk = mysqli_query($conn, "UPDATE stock SET stock='$tambahkanstocksekarangdenganquantity' WHERE id='$barangnya'");
     
     if($addtomasuk && $updatestockmasuk){    
+        // TAMBAH NOTIFIKASI
+        tambahNotifikasi($conn, "📦 Barang Masuk", "$qty unit '{$ambildatanya['namabarang']}' telah ditambahkan ke stok. Stok sekarang: " . ($stocksekarang + $qty) . " unit", "barang_masuk");
+        
         $_SESSION['pesan'] = "$qty barang berhasil ditambahkan!";
         header('location:masuk.php');
         exit;
@@ -198,6 +267,7 @@ if(isset($_POST['hapusbarangmasuk'])){
 }
 
 // BARANG KELUAR (TAMBAH)
+// BARANG KELUAR (TAMBAH)
 if(isset($_POST['barangkeluar'])){
     $barangnya = $_POST['barangnya'];
     $penerima = $_POST['penerima'];
@@ -231,6 +301,9 @@ if(isset($_POST['barangkeluar'])){
     $updatestockkeluar = mysqli_query($conn, "UPDATE stock SET stock='$kurangistock' WHERE id='$barangnya'");
     
     if($addtokeluar && $updatestockkeluar){    
+        // TAMBAH NOTIFIKASI
+        tambahNotifikasi($conn, "📤 Barang Keluar", "$qty unit '{$ambildatanya['namabarang']}' telah dikeluarkan. Sisa stok: $kurangistock unit", "barang_keluar");
+        
         $_SESSION['pesan'] = "$qty barang berhasil dikeluarkan!";
         header('location:keluar.php');
         exit;
