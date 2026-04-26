@@ -37,6 +37,10 @@ require 'cek.php';
                                 <div class="sb-nav-link-icon"><i class="fas fa-box"></i></div>
                                 Stok Barang
                             </a>
+                             <a class="nav-link" href="kategori.php">
+                                <div class="sb-nav-link-icon"><i class="fas fa-tags"></i></div>
+                                Kategori
+                            </a>
                             <a class="nav-link" href="masuk.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-arrow-down"></i></div>
                                 Barang Masuk
@@ -44,6 +48,10 @@ require 'cek.php';
                             <a class="nav-link" href="keluar.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-arrow-up"></i></div>
                                 Barang Keluar
+                            </a>
+                            <a class="nav-link" href="laporan_stok.php">
+                                <div class="sb-nav-link-icon"><i class="fas fa-file-alt"></i></div>
+                                Laporan Stok
                             </a>
                             <a class="nav-link" href="Logout.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-sign-out-alt"></i></div>

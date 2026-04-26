@@ -5,43 +5,49 @@ $conn = mysqli_connect("localhost", "root", "", "stokbarang");
 
 // menambah barang baru 
 if(isset($_POST['addnewbarang'])){
-    $namabarang = $_POST['namabarang'];
-    $deskripsi = $_POST['deskripsi'];
-    $stock = $_POST['stock'];
+    $namabarang = mysqli_real_escape_string($conn, $_POST['namabarang']);
+    $id_kategori = mysqli_real_escape_string($conn, $_POST['id_kategori']);
+    $deskripsi = mysqli_real_escape_string($conn, $_POST['deskripsi']);
+    $stock = mysqli_real_escape_string($conn, $_POST['stock']);
 
-    $addtotable = mysqli_query($conn,"INSERT INTO stock (namabarang, deskripsi, stock) VALUES('$namabarang','$deskripsi','$stock')");
+    $addtotable = mysqli_query($conn,"INSERT INTO stock (namabarang, id_kategori, deskripsi, stock) 
+                                      VALUES('$namabarang','$id_kategori','$deskripsi','$stock')");
     
     if($addtotable){
-    $_SESSION['pesan'] = "Barang berhasil ditambahkan!";
-    header('location:index.php');
-    exit;
+        $_SESSION['pesan'] = "Barang berhasil ditambahkan!";
+        header('location:index.php');
+        exit;
     } else {
-        echo 'Gagal';
-        var_dump($addtotable);
-        die();
+        $_SESSION['pesan'] = "Gagal menambahkan barang!";
+        header('location:index.php');
+        exit;
     }
-} // <-- INI YANG KURANG
+}
 
-// UPDATE BARANG
+// UPDATE BARANG (DENGAN KATEGORI)
 if(isset($_POST['updatebarang'])){
     $idb = $_POST['idb'];
-    $namabarang = $_POST['namabarang'];
-    $deskripsi = $_POST['deskripsi'];
-    $stock = $_POST['stock'];
+    $namabarang = mysqli_real_escape_string($conn, $_POST['namabarang']);
+    $id_kategori = mysqli_real_escape_string($conn, $_POST['id_kategori']);
+    $deskripsi = mysqli_real_escape_string($conn, $_POST['deskripsi']);
+    $stock = mysqli_real_escape_string($conn, $_POST['stock']);
 
     $update = mysqli_query($conn, "UPDATE stock SET 
         namabarang='$namabarang',
+        id_kategori='$id_kategori',
         deskripsi='$deskripsi',
         stock='$stock'
         WHERE id='$idb'
     ");
 
     if($update){
-    $_SESSION['pesan'] = "Barang berhasil diupdate!";
-    header('location:index.php');
-    exit;
+        $_SESSION['pesan'] = "Barang berhasil diupdate!";
+        header('location:index.php');
+        exit;
     } else {
-        echo mysqli_error($conn);
+        $_SESSION['pesan'] = "Gagal mengupdate barang!";
+        header('location:index.php');
+        exit;
     }
 }
 
