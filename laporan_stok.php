@@ -43,6 +43,10 @@ require 'cek.php';
                     border: 1px solid #ddd;
                     padding: 8px;
                 }
+                .table-foto-img {
+                    width: 30px;
+                    height: 30px;
+                }
             }
             .print-header {
                 display: none;
@@ -67,6 +71,23 @@ require 'cek.php';
                 padding: 3px 8px;
                 border-radius: 12px;
                 font-size: 11px;
+            }
+            .table-foto-img {
+                width: 45px;
+                height: 45px;
+                object-fit: cover;
+                border-radius: 8px;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .foto-placeholder {
+                width: 45px;
+                height: 45px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background-color: #f8f9fa;
+                border-radius: 8px;
+                color: #adb5bd;
             }
         </style>
     </head>
@@ -101,7 +122,7 @@ require 'cek.php';
                                 <div class="sb-nav-link-icon"><i class="fas fa-arrow-up"></i></div>
                                 Barang Keluar
                             </a>
-                            <a class="nav-link" href="laporan_stok.php">
+                            <a class="nav-link active" href="laporan_stok.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-file-alt"></i></div>
                                 Laporan Stok
                             </a>
@@ -232,7 +253,7 @@ require 'cek.php';
                                             }
                                         }
                                         
-                                        // Filter kategori (PERBAIKAN: ditambahkan stock.id_kategori)
+                                        // Filter kategori
                                         if(isset($_GET['kategori']) && $_GET['kategori'] != 'all') {
                                             $kategori = mysqli_real_escape_string($conn, $_GET['kategori']);
                                             $filter_sql .= " AND stock.id_kategori = '$kategori'";
@@ -256,18 +277,19 @@ require 'cek.php';
                                     <table class="table table-bordered" id="laporanTable">
                                         <thead>
                                             <tr style="background-color: #0d6efd; color: white;">
-                                                <th>No</th>
-                                                <th>ID Barang</th>
-                                                <th>Nama Barang</th>
-                                                <th>Kategori</th>
-                                                <th>Deskripsi</th>
-                                                <th>Stok</th>
-                                                <th>Status</th>
+                                                <th style="width: 5%">No</th>
+                                                <th style="width: 8%">Foto</th>
+                                                <th style="width: 8%">ID Barang</th>
+                                                <th style="width: 20%">Nama Barang</th>
+                                                <th style="width: 12%">Kategori</th>
+                                                <th style="width: 25%">Deskripsi</th>
+                                                <th style="width: 10%">Stok</th>
+                                                <th style="width: 12%">Status</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                         <?php
-                                        // Query utama DENGAN JOIN KATEGORI (PERBAIKAN: stock.stock)
+                                        // Query utama DENGAN JOIN KATEGORI
                                         $query = "SELECT stock.*, kategori.nama_kategori 
                                                 FROM stock 
                                                 LEFT JOIN kategori ON stock.id_kategori = kategori.id_kategori 
@@ -303,39 +325,51 @@ require 'cek.php';
                                             }
                                         ?>
                                             <tr class="<?= $row_class; ?>">
-                                                <td><?= $no++; ?></td>
-                                                <td><?= $data['id']; ?></td>
-                                                <td><?= htmlspecialchars($data['namabarang']); ?></td>
-                                                <td>
+                                                <td class="align-middle"><?= $no++; ?></td>
+                                                <td class="align-middle text-center">
+                                                    <?php if($data['foto'] && file_exists("uploads/barang/" . $data['foto'])): ?>
+                                                        <img src="uploads/barang/<?= $data['foto']; ?>" class="table-foto-img" alt="Foto <?= htmlspecialchars($data['namabarang']); ?>">
+                                                    <?php else: ?>
+                                                        <div class="foto-placeholder mx-auto">
+                                                            <i class="fas fa-image fa-lg"></i>
+                                                        </div>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="align-middle"><?= $data['id']; ?></td>
+                                                <td class="align-middle"><strong><?= htmlspecialchars($data['namabarang']); ?></strong></td>
+                                                <td class="align-middle">
                                                     <?php if($data['nama_kategori']): ?>
                                                         <span class="badge bg-secondary"><?= htmlspecialchars($data['nama_kategori']); ?></span>
                                                     <?php else: ?>
                                                         <span class="badge bg-light text-dark">-</span>
                                                     <?php endif; ?>
                                                 </td>
-                                                <td><?= htmlspecialchars($data['deskripsi']); ?></td>
-                                                <td><strong><?= number_format($data['stock']); ?></strong></td>
-                                                <td><?= $status; ?></td>
+                                                <td class="align-middle"><?= htmlspecialchars($data['deskripsi']); ?></td>
+                                                <td class="align-middle"><strong><?= number_format($data['stock']); ?></strong></td>
+                                                <td class="align-middle"><?= $status; ?></td>
                                             </tr>
                                         <?php endwhile; ?>
                                         
                                         <?php if(mysqli_num_rows($result) == 0): ?>
                                             <tr>
-                                                <td colspan="7" class="text-center">Tidak ada data yang ditemukan</td>
+                                                <td colspan="8" class="text-center py-5">
+                                                    <i class="fas fa-box-open fa-3x text-muted mb-3 d-block"></i>
+                                                    <p class="text-muted">Tidak ada data yang ditemukan</p>
+                                                </td>
                                             </tr>
                                         <?php endif; ?>
                                         </tbody>
                                         <tfoot style="background-color: #f8f9fa;">
                                             <tr>
-                                                <th colspan="5" class="text-end">TOTAL KESELURUHAN:</th>
+                                                <th colspan="6" class="text-end">TOTAL KESELURUHAN:</th>
                                                 <th colspan="2"><?= number_format($total_stok_semua); ?> unit</th>
                                             </tr>
                                             <tr>
-                                                <th colspan="5" class="text-end">Barang Stok Menipis (≤5):</th>
+                                                <th colspan="6" class="text-end">Barang Stok Menipis (≤5):</th>
                                                 <th colspan="2"><?= $total_barang_rendah; ?> barang</th>
                                             </tr>
                                             <tr>
-                                                <th colspan="5" class="text-end">Barang Stok Kritis (≤2):</th>
+                                                <th colspan="6" class="text-end">Barang Stok Kritis (≤2):</th>
                                                 <th colspan="2" class="text-danger"><?= $total_barang_kritis; ?> barang</th>
                                             </tr>
                                         </tfoot>
@@ -413,8 +447,23 @@ require 'cek.php';
 
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
         <script src="js/scripts.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js" crossorigin="anonymous"></script>
         
         <script>
+            // Inisialisasi DataTable
+            if (document.getElementById('laporanTable')) {
+                new simpleDatatables.DataTable('#laporanTable', {
+                    perPage: 25,
+                    perPageSelect: [10, 25, 50, 100],
+                    labels: {
+                        placeholder: "Cari...",
+                        perPage: "Data per halaman",
+                        noRows: "Tidak ada data",
+                        info: "Menampilkan {start} sampai {end} dari {rows} barang"
+                    }
+                });
+            }
+            
             // Konfirmasi sebelum print
             document.querySelectorAll('.btn-print').forEach(btn => {
                 btn.addEventListener('click', function() {

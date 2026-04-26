@@ -3,8 +3,59 @@ session_start();
 // Membuat koneksi ke database
 $conn = mysqli_connect("localhost", "root", "", "stokbarang");
 
-// ========== FUNGSI NOTIFIKASI ==========
+// ========== FUNGSI UPLOAD FOTO ==========
+function uploadFoto($file, $id_barang) {
+    $target_dir = "uploads/barang/";
+    
+    // Buat folder jika belum ada
+    if (!file_exists($target_dir)) {
+        mkdir($target_dir, 0777, true);
+    }
+    
+    $file_extension = strtolower(pathinfo($file["name"], PATHINFO_EXTENSION));
+    $file_name = time() . "_" . $id_barang . "_" . uniqid() . "." . $file_extension;
+    $target_file = $target_dir . $file_name;
+    
+    // Cek apakah file gambar
+    $check = getimagesize($file["tmp_name"]);
+    if($check === false) {
+        $_SESSION['foto_error'] = "File bukan gambar!";
+        return false;
+    }
+    
+    // Cek ukuran file (max 2MB)
+    if ($file["size"] > 2000000) {
+        $_SESSION['foto_error'] = "Ukuran file terlalu besar (max 2MB)!";
+        return false;
+    }
+    
+    // Format yang diizinkan
+    $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+    if(!in_array($file_extension, $allowed)) {
+        $_SESSION['foto_error'] = "Hanya format JPG, JPEG, PNG, WEBP & GIF yang diizinkan!";
+        return false;
+    }
+    
+    // Upload file
+    if (move_uploaded_file($file["tmp_name"], $target_file)) {
+        return $file_name;
+    } else {
+        $_SESSION['foto_error'] = "Terjadi kesalahan saat upload!";
+        return false;
+    }
+}
 
+// Fungsi hapus foto
+function hapusFoto($conn, $id_barang) {
+    $query = mysqli_query($conn, "SELECT foto FROM stock WHERE id = '$id_barang'");
+    $data = mysqli_fetch_assoc($query);
+    
+    if($data && $data['foto'] && file_exists("uploads/barang/" . $data['foto'])) {
+        unlink("uploads/barang/" . $data['foto']);
+    }
+}
+
+// ========== FUNGSI NOTIFIKASI ==========
 // Cek dan buat tabel notifikasi jika belum ada
 $cek_tabel_notif = mysqli_query($conn, "SHOW TABLES LIKE 'notifikasi'");
 if(mysqli_num_rows($cek_tabel_notif) == 0) {
@@ -34,7 +85,6 @@ function cekStokDanNotifikasi($conn) {
     // Cek stok habis (0)
     $stok_habis = mysqli_query($conn, "SELECT * FROM stock WHERE stock = 0");
     while($barang = mysqli_fetch_assoc($stok_habis)) {
-        // Cek apakah sudah ada notifikasi untuk barang ini dalam 1 jam terakhir
         $cek_notif = mysqli_query($conn, "SELECT * FROM notifikasi WHERE jenis = 'stok_habis' AND pesan LIKE '%{$barang['namabarang']}%' AND tanggal > DATE_SUB(NOW(), INTERVAL 1 HOUR)");
         if(mysqli_num_rows($cek_notif) == 0) {
             tambahNotifikasi($conn, "⚠️ STOK HABIS!", "Stok barang '{$barang['namabarang']}' sudah habis (0). Segera lakukan pengadaan!", "stok_habis");
@@ -63,15 +113,7 @@ function cekStokDanNotifikasi($conn) {
 // Jalankan pengecekan stok setiap halaman dimuat
 cekStokDanNotifikasi($conn);
 
-// ========== MODIFIKASI QUERY BARANG MASUK (tambah notifikasi) ==========
-// Cari bagian "if(isset($_POST['barangmasuk']))" dan tambahkan notifikasi
-// Di dalam if($addtomasuk && $updatestockmasuk), sebelum redirect, tambahkan:
-// tambahNotifikasi($conn, "Barang Masuk", "$qty unit '{$ambildatanya['namabarang']}' telah ditambahkan ke stok. Stok sekarang: " . ($stocksekarang + $qty), "barang_masuk");
-
-// ========== MODIFIKASI QUERY BARANG KELUAR (tambah notifikasi) ==========
-// Cari bagian "if(isset($_POST['barangkeluar']))"
-// Di dalam if($addtokeluar && $updatestockkeluar), sebelum redirect, tambahkan:
-// tambahNotifikasi($conn, "Barang Keluar", "$qty unit '{$ambildatanya['namabarang']}' telah dikeluarkan. Sisa stok: $kurangistock", "barang_keluar");
+// ========== CRUD BARANG DENGAN FOTO ==========
 
 // menambah barang baru 
 if(isset($_POST['addnewbarang'])){
@@ -79,91 +121,115 @@ if(isset($_POST['addnewbarang'])){
     $id_kategori = mysqli_real_escape_string($conn, $_POST['id_kategori']);
     $deskripsi = mysqli_real_escape_string($conn, $_POST['deskripsi']);
     $stock = mysqli_real_escape_string($conn, $_POST['stock']);
-
-    $addtotable = mysqli_query($conn,"INSERT INTO stock (namabarang, id_kategori, deskripsi, stock) 
-                                      VALUES('$namabarang','$id_kategori','$deskripsi','$stock')");
+    
+    // Upload foto
+    $foto_name = null;
+    if(isset($_FILES['foto']) && $_FILES['foto']['error'] == 0 && $_FILES['foto']['size'] > 0) {
+        $foto_name = uploadFoto($_FILES['foto'], 0);
+        if($foto_name === false) {
+            header('location:index.php');
+            exit;
+        }
+    }
+    
+    // Insert dengan atau tanpa foto
+    if($foto_name) {
+        $query = "INSERT INTO stock (namabarang, id_kategori, deskripsi, stock, foto) 
+                  VALUES ('$namabarang', '$id_kategori', '$deskripsi', '$stock', '$foto_name')";
+    } else {
+        $query = "INSERT INTO stock (namabarang, id_kategori, deskripsi, stock) 
+                  VALUES ('$namabarang', '$id_kategori', '$deskripsi', '$stock')";
+    }
+    
+    $addtotable = mysqli_query($conn, $query);
     
     if($addtotable){
+        // Rename foto dengan id yang benar jika ada foto
+        if($foto_name) {
+            $last_id = mysqli_insert_id($conn);
+            $file_extension = pathinfo($foto_name, PATHINFO_EXTENSION);
+            $new_foto_name = time() . "_" . $last_id . "_" . uniqid() . "." . $file_extension;
+            
+            if(file_exists("uploads/barang/" . $foto_name)) {
+                rename("uploads/barang/" . $foto_name, "uploads/barang/" . $new_foto_name);
+                mysqli_query($conn, "UPDATE stock SET foto='$new_foto_name' WHERE id='$last_id'");
+            }
+        }
         $_SESSION['pesan'] = "Barang berhasil ditambahkan!";
         header('location:index.php');
         exit;
     } else {
-        $_SESSION['pesan'] = "Gagal menambahkan barang!";
+        $_SESSION['pesan'] = "Gagal menambahkan barang: " . mysqli_error($conn);
         header('location:index.php');
         exit;
     }
 }
 
-// UPDATE BARANG (DENGAN KATEGORI)
+// UPDATE BARANG (DENGAN FOTO)
 if(isset($_POST['updatebarang'])){
     $idb = $_POST['idb'];
     $namabarang = mysqli_real_escape_string($conn, $_POST['namabarang']);
     $id_kategori = mysqli_real_escape_string($conn, $_POST['id_kategori']);
     $deskripsi = mysqli_real_escape_string($conn, $_POST['deskripsi']);
     $stock = mysqli_real_escape_string($conn, $_POST['stock']);
-
-    $update = mysqli_query($conn, "UPDATE stock SET 
-        namabarang='$namabarang',
-        id_kategori='$id_kategori',
-        deskripsi='$deskripsi',
-        stock='$stock'
-        WHERE id='$idb'
-    ");
-
+    
+    // Cek apakah ada file foto yang diupload
+    $foto_name = null;
+    $update_foto = false;
+    
+    if(isset($_FILES['foto']) && $_FILES['foto']['error'] == 0 && $_FILES['foto']['size'] > 0) {
+        // Hapus foto lama
+        hapusFoto($conn, $idb);
+        // Upload foto baru
+        $foto_name = uploadFoto($_FILES['foto'], $idb);
+        if($foto_name) {
+            $update_foto = true;
+        }
+    }
+    
+    // Update data
+    if($update_foto) {
+        $query = "UPDATE stock SET namabarang='$namabarang', id_kategori='$id_kategori', deskripsi='$deskripsi', stock='$stock', foto='$foto_name' WHERE id='$idb'";
+    } else {
+        $query = "UPDATE stock SET namabarang='$namabarang', id_kategori='$id_kategori', deskripsi='$deskripsi', stock='$stock' WHERE id='$idb'";
+    }
+    
+    $update = mysqli_query($conn, $query);
+    
     if($update){
         $_SESSION['pesan'] = "Barang berhasil diupdate!";
         header('location:index.php');
         exit;
     } else {
-        $_SESSION['pesan'] = "Gagal mengupdate barang!";
+        $_SESSION['pesan'] = "Gagal mengupdate barang: " . mysqli_error($conn);
         header('location:index.php');
         exit;
     }
 }
 
-
 // DELETE BARANG
 if(isset($_POST['hapusbarang'])){
     $idb = $_POST['idb'];
-
+    
+    // Hapus foto terlebih dahulu
+    hapusFoto($conn, $idb);
+    
     $hapus = mysqli_query($conn, "DELETE FROM stock WHERE id='$idb'");
-
+    
     if($hapus){
         $_SESSION['pesan'] = "Barang berhasil dihapus!";
         header('location:index.php');
         exit;
     } else {
-        echo mysqli_error($conn);
+        $_SESSION['pesan'] = "Gagal menghapus barang!";
+        header('location:index.php');
+        exit;
     }
 }
 
-// if(isset($_POST['barangmasuk'])){
-//     $barangnya = $_POST['barangnya'];
-//     $penerima = $_POST['penerima'];
-//     $qty = $_POST['qty'];
+// ========== CRUD BARANG MASUK ==========
 
-//     $cekstocksekarang = mysqli_query($conn,"SELECT * FROM stock WHERE id='$barangnya'");
-//     $ambildatanya = mysqli_fetch_array($cekstocksekarang);
-
-//     $stocksekarang = $ambildatanya['stock'];
-//     $tambahkanstocksekarangdenganquantity = $stocksekarang + $qty;
-
-//     $addtomasuk = mysqli_query($conn,"INSERT INTO masuk (idbarang, keterangan, qty) VALUES('$barangnya','$penerima','$qty')");
-    
-//     $updatestockmasuk = mysqli_query($conn,"UPDATE stock SET stock='$tambahkanstocksekarangdenganquantity' WHERE id='$barangnya'");
-
-//     if($addtomasuk && $updatestockmasuk){    
-//         header('location:index.php');
-//         exit;
-//     } else {
-//         echo 'Gagal';
-//         var_dump($addtomasuk, $updatestockmasuk);
-//         die();
-//     }
-// }
-
-// BARANG MASUK TAMBAH (dengan QTY)
-// BARANG MASUK TAMBAH (dengan QTY)
+// BARANG MASUK TAMBAH
 if(isset($_POST['barangmasuk'])){
     $barangnya = $_POST['barangnya'];
     $keterangan = $_POST['keterangan'];
@@ -190,7 +256,6 @@ if(isset($_POST['barangmasuk'])){
     $updatestockmasuk = mysqli_query($conn, "UPDATE stock SET stock='$tambahkanstocksekarangdenganquantity' WHERE id='$barangnya'");
     
     if($addtomasuk && $updatestockmasuk){    
-        // TAMBAH NOTIFIKASI
         tambahNotifikasi($conn, "📦 Barang Masuk", "$qty unit '{$ambildatanya['namabarang']}' telah ditambahkan ke stok. Stok sekarang: " . ($stocksekarang + $qty) . " unit", "barang_masuk");
         
         $_SESSION['pesan'] = "$qty barang berhasil ditambahkan!";
@@ -203,7 +268,7 @@ if(isset($_POST['barangmasuk'])){
     }
 }
 
-// EDIT BARANG MASUK (dengan QTY)
+// EDIT BARANG MASUK
 if(isset($_POST['editbarangmasuk'])){
     $idmasuk = $_POST['idmasuk'];
     $barang_baru = $_POST['barangnya'];
@@ -212,19 +277,16 @@ if(isset($_POST['editbarangmasuk'])){
     $idbarang_lama = $_POST['idbarang_lama'];
     $qty_lama = $_POST['qty_lama'];
     
-    // 1. Kembalikan stok barang lama (kurangi dengan qty_lama)
     $cek_stok_lama = mysqli_query($conn, "SELECT stock FROM stock WHERE id='$idbarang_lama'");
     $stok_lama_arr = mysqli_fetch_array($cek_stok_lama);
     $stok_setelah_dikembalikan = $stok_lama_arr['stock'] - $qty_lama;
     mysqli_query($conn, "UPDATE stock SET stock='$stok_setelah_dikembalikan' WHERE id='$idbarang_lama'");
     
-    // 2. Tambah stok barang baru (tambah dengan qty_baru)
     $cek_stok_baru = mysqli_query($conn, "SELECT stock FROM stock WHERE id='$barang_baru'");
     $stok_baru_arr = mysqli_fetch_array($cek_stok_baru);
     $stok_setelah_ditambah = $stok_baru_arr['stock'] + $qty_baru;
     mysqli_query($conn, "UPDATE stock SET stock='$stok_setelah_ditambah' WHERE id='$barang_baru'");
     
-    // 3. Update data masuk
     $update = mysqli_query($conn, "UPDATE masuk SET idbarang='$barang_baru', qty='$qty_baru', keterangan='$keterangan_baru' WHERE idmasuk='$idmasuk'");
     
     if($update){
@@ -238,21 +300,17 @@ if(isset($_POST['editbarangmasuk'])){
     }
 }
 
-// DELETE BARANG MASUK (dengan QTY)
+// DELETE BARANG MASUK
 if(isset($_POST['hapusbarangmasuk'])){
     $idmasuk = $_POST['idmasuk'];
     $idbarang = $_POST['idbarang'];
     $qty = $_POST['qty'];
     
-    // Kurangi stok karena data masuk dihapus (balikin seperti semula)
     $cek_stok = mysqli_query($conn, "SELECT stock FROM stock WHERE id='$idbarang'");
     $stok_sekarang = mysqli_fetch_array($cek_stok);
     $stok_baru = $stok_sekarang['stock'] - $qty;
     
-    // Update stok
     $update_stok = mysqli_query($conn, "UPDATE stock SET stock='$stok_baru' WHERE id='$idbarang'");
-    
-    // Hapus data masuk
     $hapus = mysqli_query($conn, "DELETE FROM masuk WHERE idmasuk='$idmasuk'");
     
     if($hapus && $update_stok){
@@ -266,8 +324,9 @@ if(isset($_POST['hapusbarangmasuk'])){
     }
 }
 
-// BARANG KELUAR (TAMBAH)
-// BARANG KELUAR (TAMBAH)
+// ========== CRUD BARANG KELUAR ==========
+
+// BARANG KELUAR TAMBAH
 if(isset($_POST['barangkeluar'])){
     $barangnya = $_POST['barangnya'];
     $penerima = $_POST['penerima'];
@@ -301,7 +360,6 @@ if(isset($_POST['barangkeluar'])){
     $updatestockkeluar = mysqli_query($conn, "UPDATE stock SET stock='$kurangistock' WHERE id='$barangnya'");
     
     if($addtokeluar && $updatestockkeluar){    
-        // TAMBAH NOTIFIKASI
         tambahNotifikasi($conn, "📤 Barang Keluar", "$qty unit '{$ambildatanya['namabarang']}' telah dikeluarkan. Sisa stok: $kurangistock unit", "barang_keluar");
         
         $_SESSION['pesan'] = "$qty barang berhasil dikeluarkan!";
@@ -376,5 +434,59 @@ if(isset($_POST['hapusbarangkeluar'])){
         header('location:keluar.php');
         exit;
     }
+}
+
+// ========== CRUD KATEGORI ==========
+
+// Tambah Kategori
+if(isset($_POST['tambahkategori'])){
+    $nama_kategori = mysqli_real_escape_string($conn, $_POST['nama_kategori']);
+    $deskripsi = mysqli_real_escape_string($conn, $_POST['deskripsi']);
+    
+    $query = "INSERT INTO kategori (nama_kategori, deskripsi) VALUES ('$nama_kategori', '$deskripsi')";
+    if(mysqli_query($conn, $query)){
+        $_SESSION['pesan'] = "Kategori berhasil ditambahkan!";
+    } else {
+        $_SESSION['pesan'] = "Gagal menambahkan kategori!";
+    }
+    header('location:kategori.php');
+    exit;
+}
+
+// Edit Kategori
+if(isset($_POST['editkategori'])){
+    $id_kategori = $_POST['id_kategori'];
+    $nama_kategori = mysqli_real_escape_string($conn, $_POST['nama_kategori']);
+    $deskripsi = mysqli_real_escape_string($conn, $_POST['deskripsi']);
+    
+    $query = "UPDATE kategori SET nama_kategori='$nama_kategori', deskripsi='$deskripsi' WHERE id_kategori='$id_kategori'";
+    if(mysqli_query($conn, $query)){
+        $_SESSION['pesan'] = "Kategori berhasil diupdate!";
+    } else {
+        $_SESSION['pesan'] = "Gagal mengupdate kategori!";
+    }
+    header('location:kategori.php');
+    exit;
+}
+
+// Hapus Kategori
+if(isset($_POST['hapuskategori'])){
+    $id_kategori = $_POST['id_kategori'];
+    
+    $check = mysqli_query($conn, "SELECT COUNT(*) as total FROM stock WHERE id_kategori='$id_kategori'");
+    $data = mysqli_fetch_assoc($check);
+    
+    if($data['total'] > 0){
+        $_SESSION['pesan'] = "Tidak bisa hapus! Masih ada ".$data['total']." barang menggunakan kategori ini.";
+    } else {
+        $query = "DELETE FROM kategori WHERE id_kategori='$id_kategori'";
+        if(mysqli_query($conn, $query)){
+            $_SESSION['pesan'] = "Kategori berhasil dihapus!";
+        } else {
+            $_SESSION['pesan'] = "Gagal menghapus kategori!";
+        }
+    }
+    header('location:kategori.php');
+    exit;
 }
 ?>

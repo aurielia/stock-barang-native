@@ -14,6 +14,31 @@ require 'cek.php';
         <link href="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/style.min.css" rel="stylesheet" />
         <link href="css/styles.css" rel="stylesheet" />
         <script src="https://use.fontawesome.com/releases/v6.3.0/js/all.js" crossorigin="anonymous"></script>
+        <style>
+            .table-foto-img {
+                width: 45px;
+                height: 45px;
+                object-fit: cover;
+                border-radius: 8px;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .foto-placeholder {
+                width: 45px;
+                height: 45px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                background-color: #f8f9fa;
+                border-radius: 8px;
+                color: #adb5bd;
+            }
+            .modal-foto-preview {
+                max-width: 200px;
+                max-height: 200px;
+                border-radius: 10px;
+                box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            }
+        </style>
     </head>
     <body class="sb-nav-fixed">
         <nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark">
@@ -38,7 +63,7 @@ require 'cek.php';
                                 <div class="sb-nav-link-icon"><i class="fas fa-tags"></i></div>
                                 Kategori
                             </a>
-                            <a class="nav-link" href="masuk.php">
+                            <a class="nav-link active" href="masuk.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-arrow-down"></i></div>
                                 Barang Masuk
                             </a>
@@ -75,7 +100,7 @@ require 'cek.php';
 
                         <?php if(isset($_SESSION['pesan'])): ?>
                             <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
-                                <?= $_SESSION['pesan']; ?>
+                                <i class="fas fa-check-circle me-2"></i> <?= $_SESSION['pesan']; ?>
                                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                             </div>
                         <?php 
@@ -85,117 +110,212 @@ require 'cek.php';
 
                         <div class="card mb-4">
                             <div class="card-header">
-                                <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#myModal">
+                                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#myModal">
                                     <i class="fas fa-plus"></i> Tambah Barang Masuk
                                 </button>
                             </div>
                             <div class="card-body">
-                                <table id="datatablesSimple">
-                                    <thead>
-                                        <tr>
-                                            <th>No</th>
-                                            <th>Nama Barang</th>
-                                            <th>Qty</th>
-                                            <th>Keterangan</th>
-                                            <th>Tanggal</th>
-                                            <th>Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php
-                                            $ambilsemuadatamasuk = mysqli_query($conn, "SELECT masuk.*, stock.namabarang FROM masuk JOIN stock ON masuk.idbarang = stock.id ORDER BY masuk.tanggal DESC");
-                                            $no = 1;
-                                            while($data = mysqli_fetch_array($ambilsemuadatamasuk)){
-                                        ?>
+                                <div class="table-responsive">
+                                    <table id="datatablesSimple" class="table table-bordered table-hover">
+                                        <thead>
                                             <tr>
-                                                <td><?= $no++; ?></td>
-                                                <td><?= $data['namabarang']; ?></td>
-                                                <td><?= $data['qty']; ?></td>
-                                                <td><?= $data['keterangan']; ?></td>
-                                                <td><?= date('d-m-Y H:i', strtotime($data['tanggal'])); ?></td>
-                                                <td>
-                                                    <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#editMasuk<?= $data['idmasuk']; ?>">
-                                                        <i class="fas fa-edit"></i> Edit
-                                                    </button>
-                                                    <button type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#deleteMasuk<?= $data['idmasuk']; ?>">
-                                                        <i class="fas fa-trash"></i> Delete
-                                                    </button>
-                                                </td>
+                                                <th style="width: 5%">No</th>
+                                                <th style="width: 10%">Foto</th>
+                                                <th style="width: 20%">Nama Barang</th>
+                                                <th style="width: 10%">Qty</th>
+                                                <th style="width: 25%">Keterangan</th>
+                                                <th style="width: 15%">Tanggal</th>
+                                                <th style="width: 15%">Aksi</th>
                                             </tr>
-                                            
-                                            <!-- MODAL EDIT BARANG MASUK -->
-                                            <div class="modal fade" id="editMasuk<?= $data['idmasuk']; ?>">
-                                                <div class="modal-dialog">
-                                                    <div class="modal-content">
-                                                        <form method="post">
-                                                            <div class="modal-header">
-                                                                <h5 class="modal-title">Edit Barang Masuk</h5>
-                                                                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                                        </thead>
+                                        <tbody>
+                                            <?php
+                                                $ambilsemuadatamasuk = mysqli_query($conn, "SELECT masuk.*, stock.namabarang, stock.foto FROM masuk JOIN stock ON masuk.idbarang = stock.id ORDER BY masuk.tanggal DESC");
+                                                $no = 1;
+                                                while($data = mysqli_fetch_array($ambilsemuadatamasuk)){
+                                            ?>
+                                                <tr>
+                                                    <td class="align-middle"><?= $no++; ?></td>
+                                                    <td class="align-middle text-center">
+                                                        <?php if($data['foto'] && file_exists("uploads/barang/" . $data['foto'])): ?>
+                                                            <img src="uploads/barang/<?= $data['foto']; ?>" class="table-foto-img" alt="Foto <?= htmlspecialchars($data['namabarang']); ?>">
+                                                        <?php else: ?>
+                                                            <div class="foto-placeholder">
+                                                                <i class="fas fa-image fa-lg"></i>
                                                             </div>
-                                                            <div class="modal-body">
-                                                                <select name="barangnya" class="form-control" required>
-                                                                    <option value="">-- Pilih Barang --</option>
-                                                                    <?php
-                                                                    $ambilsemuadatanya = mysqli_query($conn, "SELECT * FROM stock ORDER BY namabarang ASC");
-                                                                    while($fetcharray = mysqli_fetch_array($ambilsemuadatanya)){
-                                                                        $namabarang = $fetcharray['namabarang'];
-                                                                        $idbarang = $fetcharray['id'];
-                                                                        $selected = ($idbarang == $data['idbarang']) ? 'selected' : '';
-                                                                    ?>
-                                                                        <option value="<?= $idbarang; ?>" <?= $selected; ?>><?= $namabarang; ?></option>
-                                                                    <?php
-                                                                    }
-                                                                    ?>
-                                                                </select>
-                                                                <br>
-                                                                <input type="number" name="qty" class="form-control" placeholder="Quantity" value="<?= $data['qty']; ?>" required>
-                                                                <br>
-                                                                <input type="text" name="keterangan" class="form-control" placeholder="Keterangan / Penerima" value="<?= $data['keterangan']; ?>" required>
-                                                                <br>
-                                                                <input type="hidden" name="idmasuk" value="<?= $data['idmasuk']; ?>">
-                                                                <input type="hidden" name="idbarang_lama" value="<?= $data['idbarang']; ?>">
-                                                                <input type="hidden" name="qty_lama" value="<?= $data['qty']; ?>">
-                                                                <div class="alert alert-info">
-                                                                    <strong>Info:</strong> Edit akan menyesuaikan stok barang secara otomatis!
-                                                                </div>
-                                                                <button type="submit" class="btn btn-primary" name="editbarangmasuk">Update</button>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                    <td class="align-middle"><strong><?= htmlspecialchars($data['namabarang']); ?></strong></td>
+                                                    <td class="align-middle">
+                                                        <span class="badge bg-info fs-6">+ <?= number_format($data['qty']); ?></span>
+                                                    </td>
+                                                    <td class="align-middle"><?= htmlspecialchars($data['keterangan']); ?></td>
+                                                    <td class="align-middle"><?= date('d-m-Y H:i', strtotime($data['tanggal'])); ?></td>
+                                                    <td class="align-middle">
+                                                        <div class="btn-group" role="group">
+                                                            <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#viewFotoMasuk<?= $data['idmasuk']; ?>" title="Lihat Foto Barang">
+                                                                <i class="fas fa-eye"></i>
+                                                            </button>
+                                                            <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#editMasuk<?= $data['idmasuk']; ?>" title="Edit Barang Masuk">
+                                                                <i class="fas fa-edit"></i>
+                                                            </button>
+                                                            <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteMasuk<?= $data['idmasuk']; ?>" title="Hapus Barang Masuk">
+                                                                <i class="fas fa-trash"></i>
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                
+                                                <!-- MODAL VIEW FOTO BARANG -->
+                                                <div class="modal fade" id="viewFotoMasuk<?= $data['idmasuk']; ?>" tabindex="-1">
+                                                    <div class="modal-dialog modal-dialog-centered">
+                                                        <div class="modal-content">
+                                                            <div class="modal-header bg-info text-white">
+                                                                <h5 class="modal-title">
+                                                                    <i class="fas fa-image me-2"></i> 
+                                                                    Foto Barang: <?= htmlspecialchars($data['namabarang']); ?>
+                                                                </h5>
+                                                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                                                             </div>
-                                                        </form>
+                                                            <div class="modal-body text-center">
+                                                                <?php if($data['foto'] && file_exists("uploads/barang/" . $data['foto'])): ?>
+                                                                    <img src="uploads/barang/<?= $data['foto']; ?>" class="img-fluid rounded" style="max-height: 400px;" alt="Foto">
+                                                                    <div class="mt-3">
+                                                                        <a href="uploads/barang/<?= $data['foto']; ?>" class="btn btn-primary btn-sm" target="_blank">
+                                                                            <i class="fas fa-download"></i> Lihat Full Ukuran
+                                                                        </a>
+                                                                    </div>
+                                                                <?php else: ?>
+                                                                    <div class="py-5">
+                                                                        <i class="fas fa-image fa-5x text-muted mb-3"></i>
+                                                                        <p class="text-muted">Belum ada foto untuk barang ini</p>
+                                                                    </div>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                            <div class="modal-footer">
+                                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
 
-                                            <!-- MODAL DELETE BARANG MASUK -->
-                                            <div class="modal fade" id="deleteMasuk<?= $data['idmasuk']; ?>">
-                                                <div class="modal-dialog">
-                                                    <div class="modal-content">
-                                                        <form method="post">
-                                                            <div class="modal-header">
-                                                                <h5 class="modal-title">Hapus Barang Masuk</h5>
-                                                                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                                            </div>
-                                                            <div class="modal-body">
-                                                                <p>Yakin hapus data barang masuk <b><?= $data['namabarang']; ?></b>?</p>
-                                                                <ul>
-                                                                    <li>Quantity: <b><?= $data['qty']; ?></b></li>
-                                                                    <li>Keterangan: <b><?= $data['keterangan']; ?></b></li>
-                                                                </ul>
-                                                                <p class="text-danger"><strong>Peringatan:</strong> Stok barang akan berkurang <?= $data['qty']; ?>!</p>
-                                                                <input type="hidden" name="idmasuk" value="<?= $data['idmasuk']; ?>">
-                                                                <input type="hidden" name="idbarang" value="<?= $data['idbarang']; ?>">
-                                                                <input type="hidden" name="qty" value="<?= $data['qty']; ?>">
-                                                                <br>
-                                                                <button type="submit" class="btn btn-danger" name="hapusbarangmasuk">Hapus</button>
-                                                            </div>
-                                                        </form>
+                                                <!-- MODAL EDIT BARANG MASUK -->
+                                                <div class="modal fade" id="editMasuk<?= $data['idmasuk']; ?>" tabindex="-1">
+                                                    <div class="modal-dialog">
+                                                        <div class="modal-content">
+                                                            <form method="post">
+                                                                <div class="modal-header bg-warning text-white">
+                                                                    <h5 class="modal-title">
+                                                                        <i class="fas fa-edit me-2"></i>
+                                                                        Edit Barang Masuk
+                                                                    </h5>
+                                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                                </div>
+                                                                <div class="modal-body">
+                                                                    <div class="mb-3">
+                                                                        <label class="form-label fw-bold">Nama Barang</label>
+                                                                        <select name="barangnya" class="form-control" required>
+                                                                            <option value="">-- Pilih Barang --</option>
+                                                                            <?php
+                                                                            $ambilsemuadatanya = mysqli_query($conn, "SELECT * FROM stock ORDER BY namabarang ASC");
+                                                                            while($fetcharray = mysqli_fetch_array($ambilsemuadatanya)){
+                                                                                $namabarang = $fetcharray['namabarang'];
+                                                                                $idbarang = $fetcharray['id'];
+                                                                                $selected = ($idbarang == $data['idbarang']) ? 'selected' : '';
+                                                                            ?>
+                                                                                <option value="<?= $idbarang; ?>" <?= $selected; ?>><?= htmlspecialchars($namabarang); ?></option>
+                                                                            <?php
+                                                                            }
+                                                                            ?>
+                                                                        </select>
+                                                                    </div>
+                                                                    
+                                                                    <div class="mb-3">
+                                                                        <label class="form-label fw-bold">Quantity</label>
+                                                                        <input type="number" name="qty" class="form-control" placeholder="Quantity" value="<?= $data['qty']; ?>" required>
+                                                                    </div>
+                                                                    
+                                                                    <div class="mb-3">
+                                                                        <label class="form-label fw-bold">Keterangan</label>
+                                                                        <input type="text" name="keterangan" class="form-control" placeholder="Keterangan / Penerima" value="<?= htmlspecialchars($data['keterangan']); ?>" required>
+                                                                    </div>
+                                                                    
+                                                                    <input type="hidden" name="idmasuk" value="<?= $data['idmasuk']; ?>">
+                                                                    <input type="hidden" name="idbarang_lama" value="<?= $data['idbarang']; ?>">
+                                                                    <input type="hidden" name="qty_lama" value="<?= $data['qty']; ?>">
+                                                                    
+                                                                    <div class="alert alert-info">
+                                                                        <i class="fas fa-info-circle me-2"></i>
+                                                                        <strong>Info:</strong> Edit akan menyesuaikan stok barang secara otomatis!
+                                                                    </div>
+                                                                </div>
+                                                                <div class="modal-footer">
+                                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                                                                    <button type="submit" class="btn btn-warning" name="editbarangmasuk">
+                                                                        <i class="fas fa-save"></i> Update
+                                                                    </button>
+                                                                </div>
+                                                            </form>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        <?php
-                                            }
-                                        ?>
-                                    </tbody>
-                                </table>
+
+                                                <!-- MODAL DELETE BARANG MASUK -->
+                                                <div class="modal fade" id="deleteMasuk<?= $data['idmasuk']; ?>" tabindex="-1">
+                                                    <div class="modal-dialog modal-dialog-centered">
+                                                        <div class="modal-content">
+                                                            <form method="post">
+                                                                <div class="modal-header bg-danger text-white">
+                                                                    <h5 class="modal-title">
+                                                                        <i class="fas fa-trash me-2"></i>
+                                                                        Hapus Barang Masuk
+                                                                    </h5>
+                                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                                </div>
+                                                                <div class="modal-body">
+                                                                    <div class="text-center mb-3">
+                                                                        <i class="fas fa-exclamation-triangle fa-3x text-danger"></i>
+                                                                    </div>
+                                                                    <p class="text-center">Yakin hapus data barang masuk <strong><?= htmlspecialchars($data['namabarang']); ?></strong>?</p>
+                                                                    <div class="alert alert-warning">
+                                                                        <ul class="mb-0">
+                                                                            <li>Quantity: <strong><?= number_format($data['qty']); ?></strong></li>
+                                                                            <li>Keterangan: <strong><?= htmlspecialchars($data['keterangan']); ?></strong></li>
+                                                                        </ul>
+                                                                    </div>
+                                                                    <div class="alert alert-danger">
+                                                                        <i class="fas fa-warning me-2"></i>
+                                                                        <strong>Peringatan:</strong> Stok barang akan berkurang <?= number_format($data['qty']); ?>!
+                                                                    </div>
+                                                                    <input type="hidden" name="idmasuk" value="<?= $data['idmasuk']; ?>">
+                                                                    <input type="hidden" name="idbarang" value="<?= $data['idbarang']; ?>">
+                                                                    <input type="hidden" name="qty" value="<?= $data['qty']; ?>">
+                                                                </div>
+                                                                <div class="modal-footer">
+                                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                                                                    <button type="submit" class="btn btn-danger" name="hapusbarangmasuk">
+                                                                        <i class="fas fa-trash"></i> Ya, Hapus
+                                                                    </button>
+                                                                </div>
+                                                            </form>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            <?php
+                                                }
+                                            ?>
+                                            
+                                            <?php if(mysqli_num_rows($ambilsemuadatamasuk) == 0): ?>
+                                                <tr>
+                                                    <td colspan="7" class="text-center py-5">
+                                                        <i class="fas fa-box-open fa-3x text-muted mb-3 d-block"></i>
+                                                        <p class="text-muted">Belum ada data barang masuk</p>
+                                                    </td>
+                                                </tr>
+                                            <?php endif; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -204,34 +324,65 @@ require 'cek.php';
         </div>
 
         <!-- MODAL TAMBAH BARANG MASUK -->
-        <div class="modal fade" id="myModal">
+        <div class="modal fade" id="myModal" tabindex="-1">
             <div class="modal-dialog">
                 <div class="modal-content">
-                    <div class="modal-header">
-                        <h4 class="modal-title">Tambah Barang Masuk</h4>
-                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <div class="modal-header bg-primary text-white">
+                        <h4 class="modal-title">
+                            <i class="fas fa-plus-circle me-2"></i>
+                            Tambah Barang Masuk
+                        </h4>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
                         <form method="post">
-                            <select name="barangnya" class="form-control" required>
-                                <option value="">-- Pilih Barang --</option>
-                                <?php
-                                $ambilsemuadatanya = mysqli_query($conn, "SELECT * FROM stock ORDER BY namabarang ASC");
-                                while($fetcharray = mysqli_fetch_array($ambilsemuadatanya)){
-                                    $namabarang = $fetcharray['namabarang'];
-                                    $idbarang = $fetcharray['id'];
-                                ?>
-                                    <option value="<?= $idbarang; ?>"><?= $namabarang; ?></option>
-                                <?php
-                                }
-                                ?>
-                            </select>
-                            <br>
-                            <input type="number" name="qty" class="form-control" placeholder="Quantity" required>
-                            <br>
-                            <input type="text" name="keterangan" class="form-control" placeholder="Keterangan / Penerima" required>
-                            <br>
-                            <button type="submit" class="btn btn-primary" name="barangmasuk">Submit</button>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Pilih Barang</label>
+                                <select name="barangnya" class="form-control" required>
+                                    <option value="">-- Pilih Barang --</option>
+                                    <?php
+                                    $ambilsemuadatanya = mysqli_query($conn, "SELECT stock.*, kategori.nama_kategori 
+                                                                              FROM stock 
+                                                                              LEFT JOIN kategori ON stock.id_kategori = kategori.id_kategori 
+                                                                              ORDER BY stock.namabarang ASC");
+                                    while($fetcharray = mysqli_fetch_array($ambilsemuadatanya)){
+                                        $namabarang = $fetcharray['namabarang'];
+                                        $idbarang = $fetcharray['id'];
+                                        $stock = $fetcharray['stock'];
+                                        $kategori = $fetcharray['nama_kategori'];
+                                    ?>
+                                        <option value="<?= $idbarang; ?>">
+                                            <?= htmlspecialchars($namabarang); ?> 
+                                            <?php if($kategori): ?>(<?= htmlspecialchars($kategori); ?>)<?php endif; ?> 
+                                            - Stok: <?= number_format($stock); ?>
+                                        </option>
+                                    <?php
+                                    }
+                                    ?>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Quantity</label>
+                                <input type="number" name="qty" class="form-control" placeholder="Masukkan jumlah barang" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Keterangan</label>
+                                <input type="text" name="keterangan" class="form-control" placeholder="Keterangan / Penerima / Supplier" required>
+                            </div>
+                            
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Stok akan bertambah sesuai quantity yang dimasukkan.
+                            </div>
+                            
+                            <div class="modal-footer px-0 pb-0">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                                <button type="submit" class="btn btn-primary" name="barangmasuk">
+                                    <i class="fas fa-save"></i> Simpan
+                                </button>
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -243,8 +394,24 @@ require 'cek.php';
         <script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js" crossorigin="anonymous"></script>
         <script src="js/datatables-simple-demo.js"></script>
         
-        <!-- jQuery & Bootstrap JS untuk modal lama -->
+        <!-- jQuery & Bootstrap JS untuk modal -->
         <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.2/dist/js/bootstrap.bundle.min.js"></script>
+        
+        <script>
+            // Inisialisasi DataTable
+            if (document.getElementById('datatablesSimple')) {
+                new simpleDatatables.DataTable('#datatablesSimple', {
+                    perPage: 10,
+                    perPageSelect: [10, 25, 50, 100],
+                    labels: {
+                        placeholder: "Cari...",
+                        perPage: "Data per halaman",
+                        noRows: "Tidak ada data",
+                        info: "Menampilkan {start} sampai {end} dari {rows} barang masuk"
+                    }
+                });
+            }
+        </script>
     </body>
 </html>

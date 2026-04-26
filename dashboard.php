@@ -232,7 +232,7 @@ require 'cek.php';
 
                         <!-- ROW KETIGA: TOP STOK + TABEL AKTIVITAS TERBARU -->
                         <div class="row">
-                            <!-- Top 5 Stok Terbanyak -->
+                            <!-- Top 5 Stok Terbanyak --><!-- Cari bagian ini dan tambahkan kolom foto -->
                             <div class="col-xl-6 col-md-6">
                                 <div class="card mb-4">
                                     <div class="card-header">
@@ -245,6 +245,7 @@ require 'cek.php';
                                                 <thead>
                                                     <tr>
                                                         <th>#</th>
+                                                        <th>Foto</th>
                                                         <th>Nama Barang</th>
                                                         <th>Stok</th>
                                                     </tr>
@@ -256,12 +257,19 @@ require 'cek.php';
                                                     while($row = mysqli_fetch_assoc($top_stok)) {
                                                         echo '<tr>';
                                                         echo '<td>' . $no++ . '</td>';
+                                                        echo '<td class="text-center">';
+                                                        if($row['foto'] && file_exists("uploads/barang/" . $row['foto'])) {
+                                                            echo '<img src="uploads/barang/' . $row['foto'] . '" style="width:40px;height:40px;object-fit:cover;border-radius:5px;">';
+                                                        } else {
+                                                            echo '<i class="fas fa-image text-muted"></i>';
+                                                        }
+                                                        echo '</td>';
                                                         echo '<td>' . $row['namabarang'] . '</td>';
                                                         echo '<td><span class="badge bg-success">' . $row['stock'] . '</span></td>';
                                                         echo '</tr>';
                                                     }
                                                     if($no == 1) {
-                                                        echo '<tr><td colspan="3" class="text-center">Belum ada data</td></tr>';
+                                                        echo '<tr><td colspan="4" class="text-center">Belum ada data</td></tr>';
                                                     }
                                                     ?>
                                                 </tbody>
@@ -271,7 +279,6 @@ require 'cek.php';
                                 </div>
                             </div>
 
-                            <!-- Top 5 Stok Tersedikit -->
                             <div class="col-xl-6 col-md-6">
                                 <div class="card mb-4">
                                     <div class="card-header">
@@ -284,6 +291,7 @@ require 'cek.php';
                                                 <thead>
                                                     <tr>
                                                         <th>#</th>
+                                                        <th>Foto</th>
                                                         <th>Nama Barang</th>
                                                         <th>Stok</th>
                                                     </tr>
@@ -296,12 +304,19 @@ require 'cek.php';
                                                         $badge_class = $row['stock'] <= 2 ? 'danger' : ($row['stock'] <= 5 ? 'warning' : 'info');
                                                         echo '<tr>';
                                                         echo '<td>' . $no++ . '</td>';
+                                                        echo '<td class="text-center">';
+                                                        if($row['foto'] && file_exists("uploads/barang/" . $row['foto'])) {
+                                                            echo '<img src="uploads/barang/' . $row['foto'] . '" style="width:40px;height:40px;object-fit:cover;border-radius:5px;">';
+                                                        } else {
+                                                            echo '<i class="fas fa-image text-muted"></i>';
+                                                        }
+                                                        echo '</td>';
                                                         echo '<td>' . $row['namabarang'] . '</td>';
                                                         echo '<td><span class="badge bg-' . $badge_class . '">' . $row['stock'] . '</span></td>';
                                                         echo '</tr>';
                                                     }
                                                     if($no == 1) {
-                                                        echo '<tr><td colspan="3" class="text-center">Belum ada data</td></tr>';
+                                                        echo '<tr><td colspan="4" class="text-center">Belum ada data</td></tr>';
                                                     }
                                                     ?>
                                                 </tbody>
@@ -309,7 +324,7 @@ require 'cek.php';
                                         </div>
                                     </div>
                                 </div>
-                            </div>
+                            </div>  
                         </div>
 
                         <!-- ROW KEEMPAT: AKTIVITAS TERBARU -->

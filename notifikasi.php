@@ -23,6 +23,13 @@ if(isset($_GET['baca_notif'])) {
     header('location:notifikasi.php');
     exit;
 }
+
+// Tandai semua sebagai dibaca
+if(isset($_GET['baca_semua'])) {
+    mysqli_query($conn, "UPDATE notifikasi SET status = 'dibaca'");
+    header('location:notifikasi.php');
+    exit;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -80,6 +87,45 @@ if(isset($_GET['baca_notif'])) {
                 opacity: 0.6;
                 background-color: #f8f9fa;
             }
+            .table-foto-img {
+                width: 40px;
+                height: 40px;
+                object-fit: cover;
+                border-radius: 8px;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .foto-placeholder {
+                width: 40px;
+                height: 40px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                background-color: #f8f9fa;
+                border-radius: 8px;
+                color: #adb5bd;
+            }
+            .status-badge {
+                padding: 5px 10px;
+                border-radius: 20px;
+                font-size: 11px;
+                font-weight: bold;
+            }
+            .status-habis {
+                background-color: #dc3545;
+                color: white;
+            }
+            .status-kritis {
+                background-color: #fd7e14;
+                color: white;
+            }
+            .status-menipis {
+                background-color: #ffc107;
+                color: black;
+            }
+            .status-aman {
+                background-color: #28a745;
+                color: white;
+            }
         </style>
     </head>
     <body class="sb-nav-fixed">
@@ -97,7 +143,8 @@ if(isset($_GET['baca_notif'])) {
                     <div class="dropdown-menu dropdown-menu-end dropdown-notif" aria-labelledby="dropdownNotif">
                         <div class="dropdown-header bg-primary text-white">
                             <strong>Notifikasi</strong>
-                            <a href="notifikasi.php?hapus_semua=1" class="text-white float-end small" onclick="return confirm('Hapus semua notifikasi?')">Hapus Semua</a>
+                            <a href="notifikasi.php?baca_semua=1" class="text-white float-end small me-2" onclick="return confirm('Tandai semua notifikasi sebagai dibaca?')">Baca Semua</a>
+                            <a href="notifikasi.php?hapus_semua=1" class="text-white float-end small me-2" onclick="return confirm('Hapus semua notifikasi?')">Hapus Semua</a>
                         </div>
                         <div id="dropdownNotifList">
                             <!-- Isi dari AJAX -->
@@ -124,6 +171,10 @@ if(isset($_GET['baca_notif'])) {
                             <a class="nav-link" href="index.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-box"></i></div>
                                 Stok Barang
+                            </a>
+                            <a class="nav-link" href="kategori.php">
+                                <div class="sb-nav-link-icon"><i class="fas fa-tags"></i></div>
+                                Kategori
                             </a>
                             <a class="nav-link" href="masuk.php">
                                 <div class="sb-nav-link-icon"><i class="fas fa-arrow-down"></i></div>
@@ -165,9 +216,9 @@ if(isset($_GET['baca_notif'])) {
 
                         <!-- ALERT STOK KRITIS (Banner) -->
                         <?php
-                        $cek_stok_kritis = mysqli_query($conn, "SELECT * FROM stock WHERE stock <= 2");
-                        $cek_stok_menipis = mysqli_query($conn, "SELECT * FROM stock WHERE stock BETWEEN 3 AND 5");
                         $stok_habis = mysqli_query($conn, "SELECT * FROM stock WHERE stock = 0");
+                        $cek_stok_kritis = mysqli_query($conn, "SELECT * FROM stock WHERE stock BETWEEN 1 AND 2");
+                        $cek_stok_menipis = mysqli_query($conn, "SELECT * FROM stock WHERE stock BETWEEN 3 AND 5");
                         ?>
                         
                         <?php if(mysqli_num_rows($stok_habis) > 0): ?>
@@ -200,6 +251,9 @@ if(isset($_GET['baca_notif'])) {
                                 <i class="fas fa-bell me-1"></i>
                                 Riwayat Notifikasi
                                 <div class="float-end">
+                                    <a href="notifikasi.php?baca_semua=1" class="btn btn-info btn-sm me-1" onclick="return confirm('Tandai semua notifikasi sebagai dibaca?')">
+                                        <i class="fas fa-check-double"></i> Baca Semua
+                                    </a>
                                     <a href="notifikasi.php?hapus_semua=1" class="btn btn-danger btn-sm" onclick="return confirm('Hapus semua notifikasi?')">
                                         <i class="fas fa-trash"></i> Hapus Semua
                                     </a>
@@ -236,7 +290,7 @@ if(isset($_GET['baca_notif'])) {
                                 ?>
                                     <div class="notif-item p-3 mb-2 rounded <?= $row_class; ?> <?= $status_class; ?>">
                                         <div class="d-flex justify-content-between align-items-start">
-                                            <div>
+                                            <div class="flex-grow-1">
                                                 <?= $icon; ?>
                                                 <strong><?= htmlspecialchars($notif['judul']); ?></strong>
                                                 <p class="mb-0 small text-muted"><?= htmlspecialchars($notif['pesan']); ?></p>
@@ -244,7 +298,7 @@ if(isset($_GET['baca_notif'])) {
                                                     <i class="far fa-clock"></i> <?= date('d-m-Y H:i', strtotime($notif['tanggal'])); ?>
                                                 </small>
                                             </div>
-                                            <div class="btn-group">
+                                            <div class="btn-group ms-2">
                                                 <?php if($notif['status'] == 'belum_dibaca'): ?>
                                                     <a href="notifikasi.php?baca_notif=<?= $notif['idnotifikasi']; ?>" class="btn btn-sm btn-outline-primary" title="Tandai dibaca">
                                                         <i class="fas fa-check"></i>
@@ -266,7 +320,7 @@ if(isset($_GET['baca_notif'])) {
                             </div>
                         </div>
 
-                        <!-- CARD STOK BARANG DENGAN STATUS -->
+                        <!-- CARD STOK BARANG DENGAN STATUS DAN FOTO -->
                         <div class="row">
                             <div class="col-xl-12">
                                 <div class="card mb-4">
@@ -276,49 +330,132 @@ if(isset($_GET['baca_notif'])) {
                                     </div>
                                     <div class="card-body">
                                         <div class="table-responsive">
-                                            <table class="table table-bordered">
+                                            <table class="table table-bordered table-hover" id="stokTable">
                                                 <thead>
                                                     <tr>
-                                                        <th>No</th>
-                                                        <th>Nama Barang</th>
-                                                        <th>Stok</th>
-                                                        <th>Status</th>
-                                                        <th>Aksi</th>
+                                                        <th style="width: 5%">No</th>
+                                                        <th style="width: 10%">Foto</th>
+                                                        <th style="width: 25%">Nama Barang</th>
+                                                        <th style="width: 15%">Kategori</th>
+                                                        <th style="width: 15%">Stok</th>
+                                                        <th style="width: 15%">Status</th>
+                                                        <th style="width: 15%">Aksi</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
                                                     <?php
-                                                    $semua_stok = mysqli_query($conn, "SELECT * FROM stock ORDER BY stock ASC");
+                                                    $semua_stok = mysqli_query($conn, "SELECT stock.*, kategori.nama_kategori 
+                                                                                      FROM stock 
+                                                                                      LEFT JOIN kategori ON stock.id_kategori = kategori.id_kategori 
+                                                                                      ORDER BY 
+                                                                                          CASE 
+                                                                                              WHEN stock.stock = 0 THEN 1
+                                                                                              WHEN stock.stock <= 2 THEN 2
+                                                                                              WHEN stock.stock <= 5 THEN 3
+                                                                                              ELSE 4
+                                                                                          END, 
+                                                                                          stock.stock ASC");
                                                     $no = 1;
                                                     while($brg = mysqli_fetch_assoc($semua_stok)):
+                                                        // Tentukan status
                                                         if($brg['stock'] == 0) {
-                                                            $status = '<span class="badge bg-danger">⚠️ HABIS</span>';
+                                                            $status = '<span class="status-badge status-habis">⚠️ HABIS</span>';
                                                             $row_class = 'table-danger';
                                                         } elseif($brg['stock'] <= 2) {
-                                                            $status = '<span class="badge bg-danger">⚠️ KRITIS</span>';
+                                                            $status = '<span class="status-badge status-kritis">⚠️ KRITIS</span>';
                                                             $row_class = 'table-danger';
                                                         } elseif($brg['stock'] <= 5) {
-                                                            $status = '<span class="badge bg-warning">⚠️ MENIPIS</span>';
+                                                            $status = '<span class="status-badge status-menipis">⚠️ MENIPIS</span>';
                                                             $row_class = 'table-warning';
                                                         } else {
-                                                            $status = '<span class="badge bg-success">✓ AMAN</span>';
+                                                            $status = '<span class="status-badge status-aman">✓ AMAN</span>';
                                                             $row_class = '';
                                                         }
                                                     ?>
                                                         <tr class="<?= $row_class; ?>">
-                                                            <td><?= $no++; ?></td>
-                                                            <td><?= htmlspecialchars($brg['namabarang']); ?></td>
-                                                            <td><strong><?= number_format($brg['stock']); ?></strong></td>
-                                                            <td><?= $status; ?></td>
-                                                            <td>
-                                                                <a href="index.php" class="btn btn-sm btn-primary">
-                                                                    <i class="fas fa-edit"></i> Update Stok
-                                                                </a>
+                                                            <td class="align-middle"><?= $no++; ?></td>
+                                                            <td class="align-middle text-center">
+                                                                <?php if($brg['foto'] && file_exists("uploads/barang/" . $brg['foto'])): ?>
+                                                                    <img src="uploads/barang/<?= $brg['foto']; ?>" class="table-foto-img" alt="Foto <?= htmlspecialchars($brg['namabarang']); ?>">
+                                                                <?php else: ?>
+                                                                    <div class="foto-placeholder">
+                                                                        <i class="fas fa-image fa-lg"></i>
+                                                                    </div>
+                                                                <?php endif; ?>
                                                             </td>
-                                                        </tr>
+                                                            <td class="align-middle">
+                                                                <strong><?= htmlspecialchars($brg['namabarang']); ?></strong>
+                                                             </td>
+                                                            <td class="align-middle">
+                                                                <?php if($brg['nama_kategori']): ?>
+                                                                    <span class="badge bg-secondary"><?= htmlspecialchars($brg['nama_kategori']); ?></span>
+                                                                <?php else: ?>
+                                                                    <span class="badge bg-light text-dark">-</span>
+                                                                <?php endif; ?>
+                                                             </td>
+                                                            <td class="align-middle">
+                                                                <strong class="fs-5"><?= number_format($brg['stock']); ?></strong>
+                                                             </td>
+                                                            <td class="align-middle"><?= $status; ?></td>
+                                                            <td class="align-middle">
+                                                                <div class="btn-group" role="group">
+                                                                    <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#viewFotoNotif<?= $brg['id']; ?>" title="Lihat Foto">
+                                                                        <i class="fas fa-eye"></i>
+                                                                    </button>
+                                                                    <a href="index.php" class="btn btn-primary btn-sm" title="Update Stok">
+                                                                        <i class="fas fa-edit"></i>
+                                                                    </a>
+                                                                    <a href="masuk.php" class="btn btn-success btn-sm" title="Tambah Stok">
+                                                                        <i class="fas fa-plus"></i>
+                                                                    </a>
+                                                                </div>
+                                                             </td>
+                                                         </tr>
+
+                                                        <!-- MODAL VIEW FOTO (untuk notifikasi) -->
+                                                        <div class="modal fade" id="viewFotoNotif<?= $brg['id']; ?>" tabindex="-1">
+                                                            <div class="modal-dialog modal-dialog-centered">
+                                                                <div class="modal-content">
+                                                                    <div class="modal-header bg-info text-white">
+                                                                        <h5 class="modal-title">
+                                                                            <i class="fas fa-image me-2"></i> 
+                                                                            Foto <?= htmlspecialchars($brg['namabarang']); ?>
+                                                                        </h5>
+                                                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                                    </div>
+                                                                    <div class="modal-body text-center">
+                                                                        <?php if($brg['foto'] && file_exists("uploads/barang/" . $brg['foto'])): ?>
+                                                                            <img src="uploads/barang/<?= $brg['foto']; ?>" class="img-fluid rounded" style="max-height: 400px;" alt="Foto">
+                                                                            <div class="mt-3">
+                                                                                <a href="uploads/barang/<?= $brg['foto']; ?>" class="btn btn-primary btn-sm" target="_blank">
+                                                                                    <i class="fas fa-download"></i> Lihat Full Ukuran
+                                                                                </a>
+                                                                            </div>
+                                                                        <?php else: ?>
+                                                                            <div class="py-5">
+                                                                                <i class="fas fa-image fa-5x text-muted mb-3"></i>
+                                                                                <p class="text-muted">Belum ada foto untuk barang ini</p>
+                                                                            </div>
+                                                                        <?php endif; ?>
+                                                                    </div>
+                                                                    <div class="modal-footer">
+                                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                     <?php endwhile; ?>
+                                                    
+                                                    <?php if(mysqli_num_rows($semua_stok) == 0): ?>
+                                                        <tr>
+                                                            <td colspan="7" class="text-center py-5">
+                                                                <i class="fas fa-box-open fa-3x text-muted mb-3 d-block"></i>
+                                                                <p class="text-muted">Belum ada data barang</p>
+                                                             </td>
+                                                        </tr>
+                                                    <?php endif; ?>
                                                 </tbody>
-                                            </table>
+                                             </table>
                                         </div>
                                     </div>
                                 </div>
@@ -331,8 +468,23 @@ if(isset($_GET['baca_notif'])) {
 
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
         <script src="js/scripts.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js" crossorigin="anonymous"></script>
         
         <script>
+        // Inisialisasi DataTable untuk tabel stok
+        if (document.getElementById('stokTable')) {
+            new simpleDatatables.DataTable('#stokTable', {
+                perPage: 10,
+                perPageSelect: [10, 25, 50, 100],
+                labels: {
+                    placeholder: "Cari barang...",
+                    perPage: "Data per halaman",
+                    noRows: "Tidak ada data",
+                    info: "Menampilkan {start} sampai {end} dari {rows} barang"
+                }
+            });
+        }
+        
         // Fungsi untuk update notifikasi di dropdown secara realtime
         function updateDropdownNotif() {
             fetch('get_notifikasi.php')
@@ -347,10 +499,20 @@ if(isset($_GET['baca_notif'])) {
                         let html = '';
                         data.notifikasi.slice(0, 5).forEach(notif => {
                             let iconClass = '';
-                            if(notif.jenis === 'stok_kritis') iconClass = 'text-danger';
-                            else if(notif.jenis === 'stok_menipis') iconClass = 'text-warning';
-                            else if(notif.jenis === 'barang_masuk') iconClass = 'text-success';
-                            else iconClass = 'text-info';
+                            let bgClass = '';
+                            if(notif.jenis === 'stok_kritis') {
+                                iconClass = 'text-danger';
+                                bgClass = 'bg-danger';
+                            } else if(notif.jenis === 'stok_menipis') {
+                                iconClass = 'text-warning';
+                                bgClass = 'bg-warning';
+                            } else if(notif.jenis === 'barang_masuk') {
+                                iconClass = 'text-success';
+                                bgClass = 'bg-success';
+                            } else {
+                                iconClass = 'text-info';
+                                bgClass = 'bg-info';
+                            }
                             
                             html += `
                                 <a href="notifikasi.php?baca_notif=${notif.idnotifikasi}" class="dropdown-item notif-item">
